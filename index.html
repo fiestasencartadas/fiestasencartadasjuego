@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memorama de Enkarterri</title>
+    
+    <style>
+        body {
+            /* Pila de fuentes para el texto general: Helvética o sans-serif */
+            font-family: Helvetica, Arial, sans-serif;
+            background-color: #e8e6e0; 
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            /* Margen ajustado para el iFrame */
+            margin: 0; 
+            padding: 20px 0;
+        }
+
+        h1 {
+            /* Pila de fuentes para títulos: Haettenschweiler, Impact (similar), o sans-serif */
+            font-family: 'Haettenschweiler', 'Impact', sans-serif;
+            color: #006837; 
+            border-bottom: 2px solid #a89a67;
+            padding-bottom: 5px;
+            /* MODIFICADO: Reducir tamaño y AÑADIR ESPACIO ENTRE LETRAS */
+            font-size: 2.2em; 
+            letter-spacing: 2px; 
+            margin-bottom: 30px; 
+            text-align: center;
+        }
+
+        .info-juego {
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+        
+        /* Contenedor flexible para centrar el tablero */
+        .tablero-contenedor {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .tablero {
+            display: grid;
+            /* Se asume 4x5 o 5x4. La plantilla original usa 5 columnas. */
+            grid-template-columns: repeat(5, 1fr); 
+            gap: 15px; 
+            padding: 20px;
+            background-color: #92b0a1;
+            border-radius: 10px;
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.3);
+            /* Añadimos un max-width para el tablero */
+            max-width: 650px; 
+            width: 90%; /* Asegura que se adapte dentro del contenedor */
+        }
+        
+        /* Ajustamos las cartas para que sean responsivas dentro del grid */
+        .carta {
+            /* Eliminamos width: 120px; height: 60px; para usar padding */
+            width: 100%;
+            padding-top: 50%; /* Esto hace que la altura sea la mitad del ancho (2:1 ratio) */
+            position: relative;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .carta-interior {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s ease-in-out;
+            transform-style: preserve-3d;
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+        }
+
+        .carta.volteada .carta-interior,
+        .carta.acertada .carta-interior,
+        .carta.error .carta-interior { 
+            transform: rotateY(180deg);
+        }
+
+        .cara, .reverso {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 8px;
+            font-size: 14px; 
+            line-height: 1.2; 
+            padding: 3px;
+            box-sizing: border-box;
+            font-weight: bold;
+            border: none; 
+        }
+
+        .reverso {
+            background-color: #006837; 
+            color: #ffd700;
+            font-size: 24px;
+            box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.2);
+        }
+
+        .cara {
+            background-color: #ffffff;
+            color: #333;
+            transform: rotateY(180deg); 
+        }
+
+        /* Estilo para acierto (Dorado/Amarillo suave) */
+        .carta.acertada .cara {
+            background-color: #f0e68c; 
+            color: #4a6d36;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.7); 
+        }
+
+        /* Estilo para fallo (Rojo y Temblor) */
+        .carta.error .carta-interior {
+            animation: shake 0.5s;
+        }
+
+        .carta.error .cara {
+            background-color: #ffcccc; 
+            box-shadow: 0 0 10px rgba(255, 0, 0, 0.7);
+            color: #cc0000;
+        }
+
+        /* Definición de la animación de temblor */
+        @keyframes shake {
+          0% { transform: translate(1px, 1px) rotate(0deg) rotateY(180deg); }
+          10% { transform: translate(-1px, -2px) rotate(-1deg) rotateY(180deg); }
+          20% { transform: translate(-3px, 0px) rotate(1deg) rotateY(180deg); }
+          30% { transform: translate(3px, 2px) rotate(0deg) rotateY(180deg); }
+          40% { transform: translate(1px, -1px) rotate(1deg) rotateY(180deg); }
+          50% { transform: translate(-1px, 2px) rotate(-1deg) rotateY(180deg); }
+          60% { transform: translate(-3px, 1px) rotate(0deg) rotateY(180deg); }
+          70% { transform: translate(3px, 1px) rotate(-1deg) rotateY(180deg); }
+          80% { transform: translate(-1px, -1px) rotate(1deg) rotateY(180deg); }
+          90% { transform: translate(1px, 2px) rotate(0deg) rotateY(180deg); }
+          100% { transform: translate(1px, -2px) rotate(-1deg) rotateY(180deg); }
+        }
+    </style>
+    </head>
+<body>
+    <h1>Memorama de Enkarterri 🗺️</h1>
+    <div class="info-juego">
+        <p>Encuentra las 10 parejas de Fiestas/Ferias y Municipios.</p>
+        <div id="movimientos">Movimientos: 0</div>
+    </div>
+    <div class="tablero-contenedor">
+        <div id="tablero-memoria" class="tablero">
+        </div>
+    </div>
+    
+    <script>
+        // Las 10 parejas de Fiestas/Ferias y Municipios de Enkarterri
+        const PAREJAS_ENKARTERRI = [
+            ["San Pedro Zarikete", "Zalla"],
+            ["Feria de la Chacinería", "Sopuerta"],
+            ["Nuestra Señora de Las Nieves", "Lanestosa"],
+            ["El Suceso", "Carranza"],
+            ["Feria del queso", "Trucios"],
+            ["San Hermenegildo", "Arcentales"],
+            ["San Severino", "Balmaseda"],
+            ["San Cosme", "Gordexola"],
+            ["Feria de San José", "Güeñes"],
+            ["Feria del Pan", "Galdames"]
+        ];
+
+        // ***************************************************************
+        // CONFIGURACIÓN DE SONIDO (AJUSTADO PARA WIX)
+        // ***************************************************************
+
+        // IMPORTANTE: Los archivos locales (opening.mp3, correct.mp3, incorrect.mp3)
+        // NO FUNCIONARÁN en Wix porque el código está aislado en un iFrame.
+        // Necesitas subir estos archivos a un servidor público si quieres sonido.
+        
+        // Las líneas de audio para Wix quedan deshabilitadas o en silencio
+        const audioVoltear = new Audio('https://s3-us-west-2.amazonaws.com/s.cdpn.io/110131/flip.mp3'); 
+        
+        // Si tienes las URLs públicas para tus MP3, descomenta y reemplaza:
+        /*
+        const audioOpening = new Audio('URL_PUBLICA_DE_OPENING.MP3'); 
+        const audioAcierto = new Audio('URL_PUBLICA_DE_CORRECT.MP3'); 
+        const audioError = new Audio('URL_PUBLICA_DE_INCORRECT.MP3');
+        */
+
+        function reproducirSonido(audio) {
+            audio.currentTime = 0; 
+            audio.play().catch(e => console.log("Error al reproducir audio:", e));
+        }
+
+        // ***************************************************************
+        // LÓGICA DEL JUEGO
+        // ***************************************************************
+
+        const PARES_A_BUSCAR = PAREJAS_ENKARTERRI.length; 
+        const SIMBOLOS_JUEGO_UNICO = PAREJAS_ENKARTERRI.flat(); 
+
+        const tablero = document.getElementById('tablero-memoria');
+        const contadorMovimientos = document.getElementById('movimientos');
+        let cartasMezcladas = []; 
+        let cartasVolteadas = [];
+        let bloqueado = false; 
+        let movimientos = 0;
+        let paresAcertados = 0;
+
+        function mezclarArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function iniciarJuego() {
+            // Intentamos reproducir el audio de apertura.
+            // reproducirSonido(audioOpening); // Deshabilitado, necesita URL pública
+
+            cartasMezcladas = mezclarArray([...SIMBOLOS_JUEGO_UNICO]);
+            
+            tablero.innerHTML = '';
+            movimientos = 0;
+            paresAcertados = 0;
+            actualizarContador();
+            
+            cartasMezcladas.forEach((simbolo, index) => {
+                const carta = document.createElement('div');
+                carta.classList.add('carta');
+                carta.dataset.simbolo = simbolo; 
+                carta.dataset.indice = index; 
+
+                carta.innerHTML = `
+                    <div class="carta-interior">
+                        <div class="reverso">?</div>
+                        <div class="cara">${simbolo}</div>
+                    </div>
+                `;
+
+                carta.addEventListener('click', manejarClickCarta);
+                tablero.appendChild(carta);
+            });
+        }
+
+        function actualizarContador() {
+            contadorMovimientos.textContent = `Movimientos: ${movimientos}`;
+        }
+
+        function manejarClickCarta(evento) {
+            const cartaClickeada = evento.currentTarget;
+
+            if (bloqueado || cartaClickeada.classList.contains('volteada') || cartaClickeada.classList.contains('acertada')) {
+                return;
+            }
+
+            reproducirSonido(audioVoltear);
+            cartaClickeada.classList.add('volteada');
+            cartasVolteadas.push(cartaClickeada);
+
+            if (cartasVolteadas.length === 2) {
+                bloqueado = true;
+                movimientos++;
+                actualizarContador();
+
+                const [carta1, carta2] = cartasVolteadas;
+                const simbolo1 = carta1.dataset.simbolo;
+                const simbolo2 = carta2.dataset.simbolo;
+
+                const esPareja = PAREJAS_ENKARTERRI.some(par => 
+                    (par[0] === simbolo1 && par[1] === simbolo2) || 
+                    (par[0] === simbolo2 && par[1] === simbolo1)
+                );
+
+                if (esPareja) {
+                    // Acierto
+                    // reproducirSonido(audioAcierto); // Deshabilitado, necesita URL pública
+                    
+                    paresAcertados++;
+                    carta1.classList.add('acertada');
+                    carta2.classList.add('acertada');
+                    
+                    setTimeout(() => {
+                        carta1.classList.remove('volteada'); 
+                        carta2.classList.remove('volteada');
+                        
+                        cartasVolteadas = [];
+                        bloqueado = false; 
+                        
+                        if (paresAcertados === PARES_A_BUSCAR) {
+                            // ¡Felicidades!
+                            setTimeout(() => alert(`¡Ganaste el Memorama de Enkarterri en ${movimientos} movimientos! ¡Enhorabuena!`), 500);
+                        }
+                    }, 500); 
+                    
+                } else {
+                    // 🟥 Fallo
+                    // reproducirSonido(audioError); // Deshabilitado, necesita URL pública
+                    
+                    carta1.classList.add('error');
+                    carta2.classList.add('error');
+                    
+                    setTimeout(() => {
+                        carta1.classList.remove('error', 'volteada');
+                        carta2.classList.remove('error', 'volteada');
+                        
+                        cartasVolteadas = [];
+                        bloqueado = false;
+                    }, 1500); 
+                }
+            }
+        }
+
+        // Inicializa el juego
+        iniciarJuego();
+    </script>
+    </body>
+</html>
